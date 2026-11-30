@@ -114,6 +114,32 @@ set -g window-status-format '#{?#{==:#{@claude-state},waiting},#[fg=colour196]#[
 set -g window-status-current-format '#[fg=black,bold]#{?#{==:#{@claude-state},busy},#[bg=colour208],#{?#{==:#{@claude-state},waiting},#[bg=colour196],#{?#{==:#{@claude-state},idle},#[bg=colour114],#[bg=colour141]}}}  » #I:#W «  '
 ```
 
+## Known Issues
+
+Pressing <kbd>Ctrl-C</kbd> or <kbd>Esc</kbd> to interrupt Claude mid-response fires **no hook at all**
+— `Stop` is documented not to run on a user interrupt, and no `Notification` follows either. The
+`@claude-state` option keeps its last value (usually `busy`, or `waiting` if a permission prompt was
+up) until the next prompt is submitted, so the tab stays lit while Claude is actually idle.
+
+Verified on Claude Code 2.1.332 by logging all hook events across an interrupt: nothing fires, and
+the state stays `busy` indefinitely.
+
+There is no hook to add for this. The workaround is to catch the keypress in tmux instead:
+
+```tmux
+bind -n C-c {
+  run-shell -b 'case "#{@claude-state}" in busy|waiting) tmux set-window-option -t "#{window_id}" @claude-state idle ;; esac'
+  send-keys C-c
+}
+```
+
+The `case` guard keeps the binding from touching windows with no Claude session, and makes the
+second <kbd>Ctrl-C</kbd> (quit) a no-op so it cannot race `SessionEnd` into leaving a stale `idle`
+state. `send-keys C-c` forwards the key, so <kbd>Ctrl-C</kbd> still behaves normally everywhere else.
+
+<kbd>Esc</kbd> interrupts are not covered — binding `Escape` in the root key table breaks escape
+sequences and is not worth the trade.
+
 ## License
 
 ![License](https://img.shields.io/badge/license-MIT-green)
