@@ -25,8 +25,41 @@ On session end, the option is unset and the tab reverts to its default appearanc
 ## Prerequisites
 
 - **tmux** — required (the hook sets tmux window options)
+- **python3** — required by `install.sh` only, to edit `settings.json` safely
 
-## Installation
+## Install
+
+```bash
+git clone https://github.com/Jevs21/claude-tmux.git
+cd claude-tmux
+./install.sh
+```
+
+The installer merges the hooks into `~/.claude/settings.json`, sources a tmux preset from your tmux
+config, and reloads tmux. It shows a diff and asks before writing to either file, backs up whatever
+it changes, and is safe to re-run — a step that is already correct writes nothing.
+
+Pick a preset when asked:
+
+| Preset   | Tab display                                                                  |
+|----------|------------------------------------------------------------------------------|
+| `colors` | Background color per state (default). Theme-agnostic, leaves the rest alone.  |
+| `label`  | Appends `[busy]` to the tab name. No color changes at all.                    |
+| `full`   | The full status bar below. Owns `status-left`, `status-right` and tab styling. |
+
+It also offers the <kbd>Ctrl-C</kbd> binding from [Known Issues](#known-issues).
+
+```
+--preset <colors|label|full>  skip the preset question
+--no-interrupt-binding        leave the Ctrl-C workaround out
+--settings <path>             Claude Code settings file (default: ~/.claude/settings.json)
+--tmux-conf <path>            tmux config file (default: autodetected)
+--yes, -y                     accept every change without asking
+--dry-run                     show the diffs, write nothing
+--no-reload                   do not source the tmux config afterwards
+```
+
+## Manual install
 
 ### 1. Clone the repo
 
@@ -139,6 +172,20 @@ state. `send-keys C-c` forwards the key, so <kbd>Ctrl-C</kbd> still behaves norm
 
 <kbd>Esc</kbd> interrupts are not covered — binding `Escape` in the root key table breaks escape
 sequences and is not worth the trade.
+
+## Uninstalling
+
+Both changes are marked, so undoing them by hand takes a minute:
+
+1. Delete the `# >>> claude-tmux >>>` … `# <<< claude-tmux <<<` block from your tmux config, then
+   `tmux source-file ~/.tmux.conf` (or wherever your config lives).
+2. Remove every entry whose command contains `claude-tmux-hook.sh` from `hooks` in
+   `~/.claude/settings.json`, then restart any running Claude Code session.
+3. Clear any state left on a window with `tmux set-window-option -u @claude-state`.
+
+The installer leaves a timestamped backup beside each file it writes
+(`settings.json.bak-<timestamp>`, `tmux.conf.bak-<timestamp>`), so restoring one of those is the
+quickest way back if you only need to undo the install itself.
 
 ## License
 

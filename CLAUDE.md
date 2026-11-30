@@ -11,6 +11,14 @@ A bash hook script that exposes Claude Code session state to tmux via a window o
 
 ```
 claude-tmux-hook.sh   # Hook script — the entire product
+install.sh            # Interactive installer (hooks + tmux config)
+tmux/                 # tmux presets sourced by the installer
+  colors.conf         #   per-state background color (default)
+  label.conf          #   [busy] text label
+  full.conf           #   full status bar
+  interrupt.conf      #   Ctrl-C workaround, see README Known Issues
+tests/install.bats    # bats-core suite for install.sh
+.github/workflows/    # CI: shellcheck, preset validation, bats
 README.md             # Installation and usage docs
 LICENSE               # MIT license
 ```
@@ -34,4 +42,17 @@ The hook sets `@claude-state` on the current tmux window. Users reference `#{@cl
 
 ## Commands
 
-- `bash -n claude-tmux-hook.sh` — Syntax check the hook script
+- `bash -n claude-tmux-hook.sh install.sh` — Syntax check the scripts
+- `shellcheck --severity=style claude-tmux-hook.sh install.sh` — Lint
+- `bats tests/` — Run the installer test suite
+- `./install.sh --dry-run` — Show what the installer would change, writing nothing
+
+## Installer notes
+
+`install.sh` edits `~/.claude/settings.json` through `python3` (merge, diff, write), replacing only
+entries whose command contains `claude-tmux-hook.sh` and leaving every other hook alone. The tmux
+side appends a `# >>> claude-tmux >>>` marker block of `source-file` lines, so re-runs rewrite the
+block in place instead of duplicating it.
+
+Tests must stay hermetic: always pass `--settings`, `--tmux-conf` and `--no-reload` so a run can
+never touch the real `~/.claude` or source a preset into a live tmux server.
