@@ -28,12 +28,12 @@ jobs:
 
       - name: Validate tmux presets
         run: |
+          tmux -L ci -f /dev/null new-session -d -x 80 -y 20
           for preset in tmux/*.conf; do
-            tmux -L ci -f /dev/null new-session -d -x 80 -y 20
             tmux -L ci source-file "$preset"
-            tmux -L ci kill-server
             echo "ok $preset"
           done
+          tmux -L ci kill-server
 
       - name: Tests
         run: ./.bats-core/bin/bats tests/
