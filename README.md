@@ -11,7 +11,9 @@ A Claude Code [hook](https://docs.anthropic.com/en/docs/claude-code/hooks) that 
 
 The hook sets a `@claude-state` window option (`busy`, `waiting`, `idle`) on each Claude Code event. Your tmux config reads this option via `#{@claude-state}` to drive whatever visual treatment you prefer — background colors, status text, icons, etc.
 
-On session end, the option is unset and the tab reverts to its default appearance.
+It can also set a `@claude-name` option summarising what the session is about — see [Window Names](#window-names).
+
+On session end, both options are unset and the tab reverts to its default appearance.
 
 ### States
 
@@ -20,7 +22,8 @@ On session end, the option is unset and the tab reverts to its default appearanc
 | `busy`    | Claude is working (tools, thinking)  |
 | `waiting` | Permission or input needed           |
 | `idle`    | Ready for your next prompt           |
-| `reset`   | Unsets `@claude-state` (session end) |
+| `name`    | Sets `@claude-name` from the session |
+| `reset`   | Unsets both options (session end)    |
 
 ## Prerequisites
 
@@ -44,7 +47,10 @@ Add the following to your `~/.claude/settings.json` (adjust the path to where yo
     "SessionStart": [{ "hooks": [{ "type": "command", "command": "/path/to/claude-tmux/claude-tmux-hook.sh idle" }] }],
     "SessionEnd": [{ "hooks": [{ "type": "command", "command": "/path/to/claude-tmux/claude-tmux-hook.sh reset" }] }],
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "/path/to/claude-tmux/claude-tmux-hook.sh busy" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "/path/to/claude-tmux/claude-tmux-hook.sh idle" }] }],
+    "Stop": [{ "hooks": [
+      { "type": "command", "command": "/path/to/claude-tmux/claude-tmux-hook.sh idle" },
+      { "type": "command", "command": "/path/to/claude-tmux/claude-tmux-hook.sh name" }
+    ] }],
     "PreToolUse": [{ "hooks": [{ "type": "command", "command": "/path/to/claude-tmux/claude-tmux-hook.sh busy" }] }],
     "PostToolUse": [{ "hooks": [{ "type": "command", "command": "/path/to/claude-tmux/claude-tmux-hook.sh busy" }] }],
     "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "/path/to/claude-tmux/claude-tmux-hook.sh busy" }] }],
@@ -113,6 +119,38 @@ set -g window-status-style bg=default,fg=colour245
 set -g window-status-format '#{?#{==:#{@claude-state},waiting},#[fg=colour196]#[bold],#{?#{==:#{@claude-state},busy},#[fg=colour208],#{?#{==:#{@claude-state},idle},#[fg=colour114],#[fg=colour245]}}}    #I:#W    '
 set -g window-status-current-format '#[fg=black,bold]#{?#{==:#{@claude-state},busy},#[bg=colour208],#{?#{==:#{@claude-state},waiting},#[bg=colour196],#{?#{==:#{@claude-state},idle},#[bg=colour114],#[bg=colour141]}}}  » #I:#W «  '
 ```
+
+## Window Names
+
+The `name` hook makes each tab say what its session is about — `cube-model-changes`, `uni-9948`,
+`review-web`. The name is derived on every `Stop`, from the first of these that yields something:
+
+1. The session title Claude Code generates, read from the transcript
+2. The branch's ticket id — `feat/UNI-9948-add-thing` becomes `uni-9948`
+3. The branch itself — `fix/flaky-login-test` becomes `flaky-login-test`
+4. The working directory's basename
+
+The result is lowercased and cut to three dash-separated words.
+
+Like `@claude-state`, the hook only sets an option — `@claude-name` — and your config decides what
+to do with it:
+
+```tmux
+set -g window-status-format ' #I:#{?#{@claude-name},#{@claude-name},#W} '
+set -g window-status-current-format ' #I:#{?#{@claude-name},#{@claude-name},#W} '
+```
+
+To rename the tmux window itself and leave your format strings alone, turn on `@claude-autoname`:
+
+```tmux
+set -g @claude-autoname on
+```
+
+The previous window name is restored on `reset`. Renaming a window by hand wins — the hook stops
+touching that window's name for the rest of the session.
+
+> **Note:** `rename-window` turns tmux's `automatic-rename` off for that window. If you rely on
+> `automatic-rename`, use `#{@claude-name}` in your format strings instead.
 
 ## Known Issues
 
